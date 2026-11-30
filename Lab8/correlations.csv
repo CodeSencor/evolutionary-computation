@@ -1,0 +1,13 @@
+Instance,Version,Measure,Points,Pearson_r
+TSPA,avg,edges,1000,-0.6211
+TSPA,avg,nodes,1000,-0.4343
+TSPA,best1000,edges,999,-0.3575
+TSPA,best1000,nodes,999,-0.5069
+TSPA,bestever,edges,1000,-0.5230
+TSPA,bestever,nodes,1000,-0.6306
+TSPB,avg,edges,1000,-0.6777
+TSPB,avg,nodes,1000,-0.4921
+TSPB,best1000,edges,999,-0.5153
+TSPB,best1000,nodes,999,-0.5855
+TSPB,bestever,edges,1000,-0.6053
+TSPB,bestever,nodes,1000,-0.6034

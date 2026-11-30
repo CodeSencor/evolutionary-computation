@@ -44,72 +44,86 @@ INSTANCE_DIRS = [HERE / "CandidateSearch", HERE / "Candidate_search", HERE, HERE
 AUTHORS = "Paweł Charkiewicz 160288, Piotr Franc 160306"
 SOURCE_URL = "https://github.com/CodeSencor/evolutionary-computation"
 PSEUDO_INTRO = (
-    "All methods read the instance into masterArray, which stores every node (x, y, cost). M = number of "
-    "runs = 200, N = solution size = ⌈n/2⌉, d(a, b) = Euclidean distance rounded to the nearest integer, "
-    "s = the current solution (a cycle s[0] → s[1] → … → s[N − 1] → s[0]), prev(i) / next(i) = the nodes "
-    "before / after position i on the cycle, Δ = change of the objective (negative = improvement). "
-    "Every method is the steepest local search from a random starting solution with one intra-route move "
-    "(NODE_SWAP or EDGE_SWAP) and the inter-route move (exchange of a selected and a not selected node). The "
-    "baseline evaluates every move of the neighbourhood; the candidate version evaluates only the moves "
-    "that introduce at least one candidate edge into the solution. All Δ are computed from the changed "
-    "edges only; no neighbour solution is built to evaluate a move.")
+    "n = number of nodes of the instance, N = ⌈n/2⌉ = size of a solution, M = 200 = number of runs, "
+    "K = number of candidates per node, d(a, b) = Euclidean distance rounded to the nearest integer, "
+    "s = the current solution (a cycle s[0], …, s[N − 1]; positions are taken modulo N), "
+    "pos[v] = position of node v in s or −1 if v is not selected, Δ = change of the objective "
+    "(negative = improvement). All methods are the steepest local search from a random starting solution with "
+    "an inter-route move (exchange of a selected and a not selected node) and an intra-route move "
+    "(NODE_SWAP or EDGE_SWAP). The baseline evaluates all moves. The candidate version takes every selected "
+    "node a and every candidate c of a, and evaluates only the two moves that make a and c neighbours on the "
+    "cycle, so at most 2 · N · K moves per step. Δ is computed from the changed edges only. The helper "
+    "functions are listed first, the main procedure last.")
 PSEUDOCODE = {  # title -> pseudocode (plain text, shown in <pre>)
-    "Local search (common loop)": """\
-0. Compute an n × n distance matrix d between every pair of nodes.
-1. CANDIDATES only: build the candidate lists once per instance (not included in the running times).
-2. Create M random starting solutions (the same seed for every method, so every method starts from
-   exactly the same M solutions).
-3. For every starting solution s:
-4.     Start the timer (it also covers building the starting solution).
-5.     Repeat:
-6.         pos[v] = position of node v in s, or −1 when v is not selected.
-7.         Evaluate the moves (BASELINE: all of them, CANDIDATES: only the candidate moves) and
-           remember the one with the smallest Δ (steepest step).
-8.     Until the smallest Δ found is ≥ 0, otherwise apply that move and go on.
-9.     Stop the timer and save s and its running time = construction time + search time.""",
-    "Candidate lists": """\
-For every node v:
-1. For every other node u compute the key  d(v, u) + cost(u).
-2. cand(v) = the K nodes u with the smallest key (ties: the smaller node index first).""",
-    "Candidate moves: only moves that add a candidate edge (a, c)": """\
-For every position i in s (a = s[i]) and for every c in cand(a):
-1. Let j = pos[c].
-2. If c is selected (j ≥ 0): two intra-route moves add the edge (a, c)
-       EDGE_SWAP: the edge swaps (i, j) and (i − 1, j − 1)
-                  (the first adds (s[i], s[j]) and (s[i+1], s[j+1]), the second (s[i−1], s[j−1]) and
-                  (s[i], s[j]))
-       NODE_SWAP: swap s[j] with s[i + 1] and swap s[j] with s[i − 1] (c lands next to a)
-   If c is not selected (j = −1): two inter-route moves add the edge (a, c)
-       exchange the node at position i + 1 for c and exchange the node at position i − 1 for c.
-3. Positions are taken modulo N. EDGE_SWAP pairs are ordered (p < q) and skipped when q − p < 2 or
-   (p, q) = (0, N − 1); NODE_SWAP pairs with p = q are skipped.
-Only these moves are generated and evaluated; all other moves are never visited. Exchanging a selected node
-with its own nearest neighbour is not a candidate move, because it need not add any candidate edge.""",
-    "Inter-route move: exchange of a selected and a not selected node": """\
-1. Take position i (node v = s[i], neighbours a = prev(i), b = next(i)) and a not selected node u.
-2. Δ = d(a, u) + d(u, b) + cost(u) − d(a, v) − d(v, b) − cost(v)
-3. Apply: put u at position i, mark v as not selected and u as selected.""",
-    "NODE_SWAP: two-nodes exchange (intra-route)": """\
-1. Take positions i < j, nodes x = s[i] and y = s[j].
-2. If y comes right after x (… a, x, y, b …):
-       Δ = d(a, y) + d(x, b) − d(a, x) − d(y, b)
-3. Else if x comes right after y (i = 0, j = N − 1, the cycle wraps: … a, y, x, b …):
-       Δ = d(a, x) + d(y, b) − d(a, y) − d(x, b)
-4. Otherwise (… a, x, b … c, y, e …):
-       Δ = d(a, y) + d(y, b) + d(c, x) + d(x, e) − d(a, x) − d(x, b) − d(c, y) − d(y, e)
-5. Apply: swap s[i] and s[j].""",
-    "EDGE_SWAP: two-edges exchange (intra-route)": """\
-1. Take positions i < j, edges (s[i], s[i+1]) and (s[j], s[j+1]).
-2. Δ = d(s[i], s[j]) + d(s[i+1], s[j+1]) − d(s[i], s[i+1]) − d(s[j], s[j+1])
-3. Apply: reverse the segment s[i+1] … s[j]; the cycle now uses edges (s[i], s[j]) and (s[i+1], s[j+1]).""",
-    "STEEP: steepest local search (one step)": """\
-1. Over the evaluated moves (all of them for the baseline, only the candidate moves otherwise):
-   remember the move with the smallest Δ; the first one found wins a tie.
-2. If that Δ ≥ 0: s is a local optimum of the (candidate) neighbourhood, stop.
-3. Otherwise apply the move (an exchange also updates the set of selected nodes).""",
-    "RANDOM: random starting solution": """\
-1. Start with an empty cycle.
-2. Until it holds N nodes: draw a random node index that is not yet used and append it.""",
+    "CandidateNodes(v, K): the K candidate nodes of node v": """\
+Input:  node v, number of candidates K
+Output: the list cand(v) of K nodes
+1. L ← empty list
+2. for every node u of the instance, u ≠ v:
+3.     key ← d(v, u) + cost(u)                 # length of the edge (v, u) + cost of adding u
+4.     append the pair (key, u) to L
+5. sort L ascending by key (ties: the smaller index u first)
+6. return the nodes u of the first K pairs of L""",
+    "Move evaluation: Record, TryExchange, TryEdgeSwap, TryNodeSwap": """\
+Global: best = (move type, p, q, Δ), reset to (none, 0, 0, Δ = 0) at the start of every step.
+
+Record(type, p, q, Δ):
+    if Δ < best.Δ: best ← (type, p, q, Δ)             # strict '<': the first of equal moves wins
+
+TryExchange(p, u):                       # replace the selected node s[p] by the not selected node u
+    p ← p mod N;  v ← s[p];  x ← s[p − 1];  y ← s[p + 1]
+    Δ ← d(x, u) + d(u, y) + cost(u) − d(x, v) − d(v, y) − cost(v)
+    Record(EXCHANGE, p, u, Δ)
+
+TryEdgeSwap(p, q):                       # replace the edges (s[p], s[p+1]) and (s[q], s[q+1])
+    p, q ← p mod N, q mod N;  if p > q: swap p and q
+    if q − p < 2 or (p, q) = (0, N − 1): return        # the two edges are adjacent, not a valid move
+    Δ ← d(s[p], s[q]) + d(s[p+1], s[q+1]) − d(s[p], s[p+1]) − d(s[q], s[q+1])
+    Record(EDGE_SWAP, p, q, Δ)           # applying it: reverse the segment s[p+1], …, s[q]
+
+TryNodeSwap(p, q):                       # exchange the nodes s[p] and s[q]
+    p, q ← p mod N, q mod N;  if p = q: return;  if p > q: swap p and q
+    E ← the cycle edges incident to position p or q (an edge shared by both is counted once)
+    Δ ← (sum of d over E after the swap) − (sum of d over E before the swap)
+    Record(NODE_SWAP, p, q, Δ)           # applying it: swap s[p] and s[q]""",
+    "InterMoves(i, c): c is not selected, a = s[i]": """\
+Both moves put c next to a (the edge (a, c) appears); the replaced neighbour of a leaves the solution.
+1. TryExchange(i + 1, c)        # c replaces the successor of a:    … a, s[i+1] …  →  … a, c …
+2. TryExchange(i − 1, c)        # c replaces the predecessor of a:  … s[i−1], a …  →  … c, a …""",
+    "IntraMoves(i, j): a = s[i] and c = s[j] are both selected": """\
+Both moves make a and c neighbours (the edge (a, c) appears).
+if the intra-route move is EDGE_SWAP:
+1.     TryEdgeSwap(i, j)          # removes (a, s[i+1]), (c, s[j+1]);  adds (a, c), (s[i+1], s[j+1])
+2.     TryEdgeSwap(i − 1, j − 1)  # removes (s[i−1], a), (s[j−1], c);  adds (s[i−1], s[j−1]), (a, c)
+else (NODE_SWAP):
+1.     TryNodeSwap(j, i + 1)      # c takes the position right after a:   … a, c …
+2.     TryNodeSwap(j, i − 1)      # c takes the position right before a:  … c, a …""",
+    "Main procedure: steepest local search (K > 0: candidate moves, K = 0: baseline)": """\
+Input: instance, K, intra-route move (NODE_SWAP or EDGE_SWAP), M, seed
+1.  d ← the n × n matrix of distances between all pairs of nodes
+2.  if K > 0: for every node v of the instance: cand(v) ← CandidateNodes(v, K)
+    (done once per instance, not included in the running times)
+3.  initialise the random generator with seed (the same for every method)
+4.  for run = 1, …, M:
+5.      start the timer
+6.      s ← N distinct nodes drawn uniformly at random, in the order drawn
+7.      repeat:
+8.          for every node v: pos[v] ← position of v in s, or −1 if v is not in s
+9.          best ← (none, 0, 0, Δ = 0)
+10.         if K > 0:
+11.             for i = 0, …, N − 1:
+12.                 a ← s[i]
+13.                 for every c in cand(a):
+14.                     if pos[c] ≥ 0: IntraMoves(i, pos[c])
+15.                     else:          InterMoves(i, c)
+16.         else:
+17.             for all 0 ≤ i < j < N:  TryEdgeSwap(i, j) or TryNodeSwap(i, j), by the intra-route move
+18.             for all 0 ≤ i < N and every node u with pos[u] = −1:  TryExchange(i, u)
+19.         if best.type = none: stop repeating     # local optimum of the evaluated neighbourhood
+20.         apply best:  EXCHANGE(p, u): s[p] ← u;  EDGE_SWAP(p, q): reverse s[p+1], …, s[q];
+                         NODE_SWAP(p, q): swap s[p] and s[q]
+21.     stop the timer; save s and the time (random start + search)
+Per step the candidate version evaluates at most 2 · N · K moves, the baseline about N²/2 + N · (n − N).""",
 }
 RANDOMIZATION = (
     "The steepest search itself is deterministic: it always evaluates the moves in the same order and applies "
@@ -117,10 +131,10 @@ RANDOMIZATION = (
     "solutions. Every method restarts the random generator with the same seed (42), so all methods, the "
     "baseline and every K, start from exactly the same 200 solutions and the differences between them come "
     "from the neighbourhood alone.")
-CONCLUSIONS = "The main task was to improve the speed of steepest local search by using candidate moves." \
-"As we can see in instance B it even improves the performance. We ran the code with 3 different seeds," \
-"and for each of them in instance B the performance improved with the use of candidate moves. We think it means that" \
-"maybe the few steepest first steps may seem the best but lead into a local optimum which is impossible" \
+CONCLUSIONS = "The main task was to improve the speed of steepest local search by using candidate moves. " \
+"As we can see in instance B it even improves the performance. We ran the code with 3 different seeds, " \
+"and for each of them in instance B the performance improved with the use of candidate moves. We think it means that " \
+"maybe the few steepest first steps may seem the best but lead into a local optimum which is impossible " \
 "to escape later. Regarding the types of exchanges, the random start lead to two nodes " \
 "exchange lead to notoriously poor results."  # your own text; the comparison generated from the tables below is always printed
 # --------------------------------------------------------------------------------------------------

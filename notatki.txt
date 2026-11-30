@@ -1,0 +1,1 @@
+make greedy faster than steepest - if not, "something is very inefficiently implemented"
